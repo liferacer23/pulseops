@@ -1,0 +1,229 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model Workspace {
+  id        String    @id @default(cuid())
+  name      String
+  demo      Boolean   @default(false)
+  expiresAt DateTime?
+  createdAt DateTime  @default(now())
+  users     User[]
+  sessions  Session[]
+  projects  Project[]
+  audits    Audit[]
+
+  @@index([demo, expiresAt])
+}
+
+model User {
+  id           String    @id @default(cuid())
+  email        String    @unique
+  name         String
+  passwordHash String
+  workspaceId  String
+  workspace    Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  sessions     Session[]
+  createdAt    DateTime  @default(now())
+}
+
+model Session {
+  id          String    @id @default(cuid())
+  tokenHash   String    @unique
+  userId      String?
+  user        User?     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  workspaceId String
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  expiresAt   DateTime
+  createdAt   DateTime  @default(now())
+
+  @@index([expiresAt])
+  @@index([workspaceId])
+}
+
+model Project {
+  lastEvaluatedAt DateTime      @default(now())
+  id              String        @id @default(cuid())
+  workspaceId     String
+  workspace       Workspace     @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  name            String
+  slug            String        @unique @default(cuid())
+  description     String        @default("")
+  environment     String        @default("production")
+  publicStatus    Boolean       @default(false)
+  email           String?
+  retentionDays   Int           @default(30)
+  createdAt       DateTime      @default(now())
+  monitors        Monitor[]
+  events          Telemetry[]
+  keys            ApiKey[]
+  incidents       Incident[]
+  rules           AlertRule[]
+  outbox          EmailOutbox[]
+
+  @@index([workspaceId])
+}
+
+model Monitor {
+  id              String      @id @default(cuid())
+  projectId       String
+  project         Project     @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  name            String
+  url             String
+  method          String      @default("GET")
+  expectedStatus  Int         @default(200)
+  intervalSeconds Int         @default(300)
+  enabled         Boolean     @default(true)
+  synthetic       Boolean     @default(false)
+  nextCheckAt     DateTime    @default(now())
+  leaseToken      String?
+  leasedUntil     DateTime?
+  lastCheckedAt   DateTime?
+  lastOk          Boolean?
+  createdAt       DateTime    @default(now())
+  checks          Check[]
+  rules           AlertRule[]
+  incidents       Incident[]
+
+  @@index([projectId])
+  @@index([enabled, nextCheckAt, leasedUntil])
+}
+
+model Check {
+  id        String   @id @default(cuid())
+  monitorId String
+  monitor   Monitor  @relation(fields: [monitorId], references: [id], onDelete: Cascade)
+  checkedAt DateTime @default(now())
+  ok        Boolean
+  status    Int?
+  latencyMs Int
+  error     String?
+  source    String   @default("PROBE")
+
+  @@index([monitorId, checkedAt])
+}
+
+model ApiKey {
+  id         String    @id @default(cuid())
+  projectId  String
+  project    Project   @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  name       String
+  prefix     String
+  hash       String    @unique
+  createdAt  DateTime  @default(now())
+  revokedAt  DateTime?
+  lastUsedAt DateTime?
+}
+
+model Telemetry {
+  id           String   @id @default(cuid())
+  projectId    String
+  project      Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  eventId      String
+  timestamp    DateTime
+  method       String
+  route        String
+  status       Int
+  durationMs   Float
+  errorCode    String?
+  errorMessage String?
+  traceId      String?
+  spanId       String?
+  parentSpanId String?
+  source       String   @default("INGESTED")
+
+  @@unique([projectId, eventId])
+  @@index([projectId, timestamp])
+  @@index([projectId, status, timestamp])
+  @@index([projectId, traceId])
+}
+
+model AlertRule {
+  id            String     @id @default(cuid())
+  projectId     String
+  project       Project    @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  monitorId     String?
+  monitor       Monitor?   @relation(fields: [monitorId], references: [id], onDelete: Cascade)
+  name          String
+  metric        String
+  threshold     Float
+  windowMinutes Int        @default(5)
+  minSamples    Int        @default(5)
+  enabled       Boolean    @default(true)
+  breached      Boolean    @default(false)
+  incidents     Incident[]
+  createdAt     DateTime   @default(now())
+
+  @@index([projectId, enabled])
+}
+
+model Incident {
+  id         String           @id @default(cuid())
+  projectId  String
+  project    Project          @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  monitorId  String?
+  monitor    Monitor?         @relation(fields: [monitorId], references: [id], onDelete: SetNull)
+  ruleId     String?
+  rule       AlertRule?       @relation(fields: [ruleId], references: [id], onDelete: SetNull)
+  title      String
+  severity   String           @default("MAJOR")
+  state      String           @default("INVESTIGATING")
+  automatic  Boolean          @default(false)
+  openedAt   DateTime         @default(now())
+  resolvedAt DateTime?
+  updates    IncidentUpdate[]
+
+  @@index([projectId, state, openedAt])
+}
+
+model IncidentUpdate {
+  id         String   @id @default(cuid())
+  incidentId String
+  incident   Incident @relation(fields: [incidentId], references: [id], onDelete: Cascade)
+  state      String
+  message    String
+  createdAt  DateTime @default(now())
+}
+
+model EmailOutbox {
+  leasedUntil DateTime?
+  retryAt     DateTime  @default(now())
+  id          String    @id @default(cuid())
+  projectId   String
+  project     Project   @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  recipient   String
+  subject     String
+  message     String
+  dedupeKey   String    @unique
+  state       String    @default("PENDING")
+  attempts    Int       @default(0)
+  error       String?
+  createdAt   DateTime  @default(now())
+  sentAt      DateTime?
+
+  @@index([state, createdAt])
+}
+
+model Audit {
+  id          String    @id @default(cuid())
+  workspaceId String
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  action      String
+  detail      String
+  createdAt   DateTime  @default(now())
+
+  @@index([workspaceId, createdAt])
+}
+
+model RateLimit {
+  key       String   @id
+  count     Int
+  expiresAt DateTime
+
+  @@index([expiresAt])
+}
