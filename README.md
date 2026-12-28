@@ -2,7 +2,7 @@
 
 API observability for the people who keep services running. PulseOps connects request telemetry, endpoint checks and incident response in a focused workspace with an isolated, immediately accessible demo.
 
-**Live application:** deployment is intentionally deferred. Run locally and select **Explore the live demo**. A separate workspace receives synthetic service traffic, checks and incident histories. Changes are persistent in PostgreSQL, scoped to the visitor, resettable and automatically eligible for expiry after seven days.
+[Live demo](https://pulseops-roan.vercel.app) · A separate workspace receives synthetic service traffic, checks and incident histories. Changes are persistent in PostgreSQL, scoped to the visitor, resettable and automatically eligible for expiry after seven days.
 
 ![PulseOps service overview](public/screenshots/desktop-overview.png)
 
@@ -143,9 +143,7 @@ CI has independent PostgreSQL, installation, migration, types, lint, formatting,
 
 ## Deployment preparation
 
-Deployment is on hold at the owner's request. No live URL or managed production database is claimed.
-
-When authorized: connect this personal repository to Vercel, configure Node 22 and a separate managed PostgreSQL database, apply `pnpm db:migrate`, run `pnpm build`, set the canonical HTTPS `APP_URL` and configure secrets. Arrange a managed scheduler at the needed frequency for `/api/cron`, authenticated with `CRON_SECRET`. Schedule capacity must cover the number of due monitors; each invocation intentionally does bounded work. Configure email only if desired. Verify actual deployed authentication, demo isolation, ingestion/revocation, real probes, incident recovery and opt-in status access before adding the deployment URL here.
+For a separate deployment, connect this repository to Vercel, configure Node 22 and a separate managed PostgreSQL database, apply `pnpm db:migrate`, run `pnpm build`, set the canonical HTTPS `APP_URL` and configure secrets. Arrange a managed scheduler at the needed frequency for `/api/cron`, authenticated with `CRON_SECRET`. Schedule capacity must cover the number of due monitors; each invocation intentionally does bounded work. Configure email only if desired. Verify actual deployed authentication, demo isolation, ingestion/revocation, real probes, incident recovery and opt-in status access before sharing the new deployment URL.
 
 ## Limits and engineering tradeoffs
 
