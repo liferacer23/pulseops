@@ -1,5 +1,16 @@
 name: pulseops
 services:
+  app:
+    profiles: [app]
+    build: .
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql://pulseops:pulseops_local@postgres:5432/pulseops?schema=public
+      APP_URL: http://127.0.0.1:3203
+    ports:
+      - '127.0.0.1:3203:3000'
   postgres:
     image: postgres:16-alpine
     environment:

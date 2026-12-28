@@ -12,6 +12,16 @@ API observability for the people who keep services running. PulseOps connects re
 
 </details>
 
+## Run with Docker
+
+From the repository root, run
+
+```sh
+docker compose up --build app
+```
+
+Open [http://127.0.0.1:3203](http://127.0.0.1:3203). Compose waits for PostgreSQL and applies migrations before starting Next.js. The database uses a named volume. Stop both services with `docker compose down`.
+
 ## Working product flows
 
 - Create independent API projects and ingest real normalized request events with a project key.
